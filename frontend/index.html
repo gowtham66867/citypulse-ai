@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CityPulse AI — Community Intelligence Briefing</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    :root {
+      --bg: #080c18;
+      --card: #0f1624;
+      --card2: #141d2e;
+      --border: #1e2d45;
+      --accent: #6366f1;
+      --accent2: #10b981;
+      --accent3: #f59e0b;
+      --text: #f1f5f9;
+      --muted: #64748b;
+      --thinking: #7c3aed;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Ambient glow */
+    body::before {
+      content: '';
+      position: fixed;
+      top: -200px; left: 50%;
+      transform: translateX(-50%);
+      width: 800px; height: 400px;
+      background: radial-gradient(ellipse, rgba(99,102,241,0.12) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    header {
+      width: 100%;
+      padding: 18px 32px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(8,12,24,0.85);
+      backdrop-filter: blur(16px);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .logo-wrap { display: flex; align-items: center; gap: 10px; }
+    .logo-wrap svg { width: 32px; height: 32px; }
+    header h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.5px; }
+    header h1 span { color: var(--accent); }
+    .header-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+    .live-dot {
+      display: flex; align-items: center; gap: 6px;
+      background: rgba(16,185,129,0.1);
+      border: 1px solid rgba(16,185,129,0.3);
+      border-radius: 20px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent2);
+    }
+    .live-dot::before {
+      content: '';
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--accent2);
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+    main { width: 100%; max-width: 860px; padding: 48px 24px 100px; position: relative; z-index: 1; }
+
+    /* Hero */
+    .hero { text-align: center; margin-bottom: 40px; }
+    .hero h2 { font-size: 36px; font-weight: 800; letter-spacing: -1px; line-height: 1.2; margin-bottom: 12px; }
+    .hero h2 span { background: linear-gradient(135deg, #6366f1, #10b981); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .hero p { color: var(--muted); font-size: 16px; }
+
+    /* Search */
+    .search-wrap {
+      display: flex; gap: 10px; margin-bottom: 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 8px 8px 8px 20px;
+      transition: border-color 0.2s;
+    }
+    .search-wrap:focus-within { border-color: var(--accent); }
+    .search-wrap input {
+      flex: 1; background: none; border: none; color: var(--text);
+      font-size: 16px; outline: none; padding: 8px 0;
+    }
+    .search-wrap input::placeholder { color: var(--muted); }
+    .search-wrap button {
+      background: linear-gradient(135deg, var(--accent), #818cf8);
+      color: white; border: none; border-radius: 10px;
+      padding: 12px 24px; font-size: 15px; font-weight: 600;
+      cursor: pointer; transition: all 0.2s; white-space: nowrap;
+    }
+    .search-wrap button:hover { opacity: 0.9; transform: translateY(-1px); }
+    .search-wrap button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    .quick-cities { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 36px; justify-content: center; }
+    .quick-cities button {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 16px; color: var(--muted);
+      font-size: 13px; cursor: pointer; transition: all 0.15s;
+    }
+    .quick-cities button:hover { border-color: var(--accent); color: var(--text); background: var(--card2); }
+
+    /* Pipeline */
+    #pipeline { display: none; margin-bottom: 24px; }
+    #pipeline.visible { display: flex; gap: 8px; flex-wrap: wrap; }
+    .step {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 14px; border-radius: 10px;
+      font-size: 12px; font-weight: 500;
+      border: 1px solid var(--border); color: var(--muted);
+      background: var(--card); transition: all 0.3s;
+    }
+    .step-icon { font-size: 14px; }
+    .step.active { border-color: var(--accent); color: var(--accent); background: rgba(99,102,241,0.08); }
+    .step.active .step-icon { animation: spin 1s linear infinite; display: inline-block; }
+    .step.done { border-color: var(--accent2); color: var(--accent2); background: rgba(16,185,129,0.06); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Thinking banner */
+    #thinking-banner {
+      display: none; align-items: center; gap: 10px;
+      background: linear-gradient(135deg, rgba(124,58,237,0.08), rgba(99,102,241,0.04));
+      border: 1px solid rgba(124,58,237,0.25);
+      border-radius: 12px; padding: 14px 18px; margin-bottom: 16px;
+      font-size: 13px; color: #a78bfa;
+    }
+    #thinking-banner.visible { display: flex; }
+    .thinking-pulse {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #7c3aed; animation: pulse 0.8s ease-in-out infinite;
+    }
+
+    /* Metrics */
+    #metrics { display: none; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+    #metrics.visible { display: flex; }
+    .metric {
+      flex: 1; min-width: 130px;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px 16px; text-align: center;
+      transition: border-color 0.2s;
+    }
+    .metric:hover { border-color: var(--border); }
+    .metric .icon { font-size: 20px; margin-bottom: 6px; }
+    .metric .val { font-size: 28px; font-weight: 800; line-height: 1; }
+    .metric .lbl { font-size: 11px; color: var(--muted); margin-top: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .metric .sub { font-size: 11px; margin-top: 3px; }
+    .metric.good .val { color: var(--accent2); }
+    .metric.warn .val { color: var(--accent3); }
+    .metric.bad .val { color: #ef4444; }
+
+    /* Briefing output */
+    #output {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 32px; display: none;
+      line-height: 1.75; font-size: 15px;
+    }
+    #output.visible { display: block; }
+    #output h2 { font-size: 24px; font-weight: 800; margin-bottom: 8px; letter-spacing: -0.5px; }
+    #output h3 { font-size: 13px; font-weight: 700; color: var(--accent); margin: 24px 0 8px;
+      text-transform: uppercase; letter-spacing: 0.8px; }
+    #output p { color: #cbd5e1; margin-bottom: 10px; }
+    #output strong { color: var(--text); font-weight: 600; }
+    #output em { color: var(--muted); font-style: italic; }
+    #output ol { padding-left: 0; list-style: none; }
+    #output ol li { color: #cbd5e1; margin-bottom: 10px; padding: 12px 16px;
+      background: var(--card2); border-radius: 10px; border-left: 3px solid var(--accent); }
+    #output ul { padding-left: 20px; }
+    #output ul li { color: #cbd5e1; margin-bottom: 6px; }
+    #output blockquote { border-left: 3px solid var(--accent2); padding-left: 16px; color: var(--muted); }
+
+    /* Livability score badge */
+    #output h2 + p strong, #output p strong:first-child { color: var(--accent2); }
+
+    /* Q&A section */
+    #qa-section { display: none; margin-top: 24px; }
+    #qa-section.visible { display: block; }
+    .qa-header { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase;
+      letter-spacing: 0.8px; margin-bottom: 12px; }
+    .quick-qs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .quick-qs button {
+      background: rgba(99,102,241,0.08); border: 1px solid rgba(99,102,241,0.2);
+      color: #a5b4fc; border-radius: 8px; padding: 7px 13px;
+      font-size: 12px; cursor: pointer; transition: all 0.15s;
+    }
+    .quick-qs button:hover { background: rgba(99,102,241,0.15); border-color: rgba(99,102,241,0.4); }
+    .qa-input-wrap { display: flex; gap: 10px; }
+    .qa-input-wrap input {
+      flex: 1; background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px 16px; color: var(--text);
+      font-size: 14px; outline: none; transition: border-color 0.2s;
+    }
+    .qa-input-wrap input:focus { border-color: var(--accent); }
+    .qa-input-wrap button {
+      background: var(--accent); color: white; border: none;
+      border-radius: 10px; padding: 12px 20px; font-size: 14px;
+      font-weight: 600; cursor: pointer;
+    }
+    #qa-answer {
+      display: none; margin-top: 14px;
+      background: rgba(16,185,129,0.05); border: 1px solid rgba(16,185,129,0.15);
+      border-radius: 12px; padding: 16px 18px; font-size: 14px;
+      color: #d1fae5; line-height: 1.65;
+    }
+    #qa-answer.visible { display: block; }
+
+    footer {
+      width: 100%; padding: 20px 24px;
+      border-top: 1px solid var(--border);
+      text-align: center; color: var(--muted); font-size: 12px;
+    }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 8px; }
+    .tag {
+      background: rgba(99,102,241,0.08); border: 1px solid rgba(99,102,241,0.15);
+      border-radius: 4px; padding: 3px 10px; font-size: 11px; color: #818cf8;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo-wrap">
+    <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect width="32" height="32" rx="8" fill="#1e2d45"/>
+      <rect x="4" y="18" width="4" height="10" rx="1" fill="#6366f1"/>
+      <rect x="10" y="12" width="4" height="16" rx="1" fill="#818cf8"/>
+      <rect x="16" y="8" width="4" height="20" rx="1" fill="#6366f1"/>
+      <rect x="22" y="14" width="4" height="14" rx="1" fill="#818cf8"/>
+      <path d="M4 17 L10 11 L16 7 L22 13" stroke="#10b981" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <h1>City<span>Pulse</span> AI</h1>
+  </div>
+  <div class="header-right">
+    <span class="live-dot">LIVE INTELLIGENCE</span>
+  </div>
+</header>
+
+<main>
+  <div class="hero">
+    <h2>Your City.<br/><span>Smarter Decisions.</span></h2>
+    <p>Real-time AI briefings powered by live weather, air quality, traffic & health data</p>
+  </div>
+
+  <div class="search-wrap">
+    <input id="city-input" type="text" placeholder="Enter any city — Austin TX, Mumbai, London, Tokyo..." />
+    <button id="go-btn" onclick="fetchBriefing()">Get Briefing →</button>
+  </div>
+
+  <div class="quick-cities">
+    <button onclick="setCity('Austin, TX')">🤠 Austin TX</button>
+    <button onclick="setCity('New York, NY')">🗽 New York</button>
+    <button onclick="setCity('San Francisco, CA')">🌉 San Francisco</button>
+    <button onclick="setCity('Chicago, IL')">🌬️ Chicago</button>
+    <button onclick="setCity('Miami, FL')">🌴 Miami</button>
+    <button onclick="setCity('Seattle, WA')">☕ Seattle</button>
+    <button onclick="setCity('London, UK')">🎡 London</button>
+    <button onclick="setCity('Tokyo, Japan')">🗼 Tokyo</button>
+  </div>
+
+  <!-- Agent pipeline indicator -->
+  <div id="pipeline">
+    <div class="step" id="step-geo"><span class="step-icon">⚙️</span> Geocoding</div>
+    <div class="step" id="step-data"><span class="step-icon">🌐</span> Parallel Data Fetch</div>
+    <div class="step" id="step-think"><span class="step-icon">🧠</span> Gemini Thinking</div>
+    <div class="step" id="step-stream"><span class="step-icon">📡</span> Streaming Briefing</div>
+  </div>
+
+  <!-- Thinking banner -->
+  <div id="thinking-banner">
+    <div class="thinking-pulse"></div>
+    Gemini 2.5 Flash is using extended thinking to analyze your community data...
+  </div>
+
+  <!-- Live metric cards -->
+  <div id="metrics"></div>
+
+  <!-- Briefing markdown output -->
+  <div id="output"></div>
+
+  <!-- Q&A section -->
+  <div id="qa-section">
+    <div class="qa-header">💬 Ask About Your City Today</div>
+    <div class="quick-qs">
+      <button onclick="askQ('Should I walk my dog outside today?')">🐕 Walk my dog?</button>
+      <button onclick="askQ('Is it safe to go for an outdoor run?')">🏃 Go for a run?</button>
+      <button onclick="askQ('What is the best time to avoid traffic today?')">🚗 Avoid traffic?</button>
+      <button onclick="askQ('Should I wear a mask outside today?')">😷 Wear a mask?</button>
+      <button onclick="askQ('Is today good for outdoor dining?')">🍽️ Outdoor dining?</button>
+      <button onclick="askQ('Should I keep my windows open today?')">🪟 Open windows?</button>
+    </div>
+    <div class="qa-input-wrap">
+      <input id="qa-input" type="text" placeholder="Ask anything about your city today..." onkeydown="if(event.key==='Enter') askQ()" />
+      <button onclick="askQ()">Ask →</button>
+    </div>
+    <div id="qa-answer"></div>
+  </div>
+</main>
+
+<footer>
+  CityPulse AI — AI for Better Living &amp; Smarter Communities Hackathon
+  <div class="tags">
+    <span class="tag">Multi-Agent Orchestration</span>
+    <span class="tag">Parallel Function Calling</span>
+    <span class="tag">Gemini 2.5 Flash Thinking</span>
+    <span class="tag">SSE Streaming</span>
+    <span class="tag">Model Tiering</span>
+    <span class="tag">Real-Time APIs</span>
+  </div>
+</footer>
+
+<script>
+  const API = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+    ? 'http://localhost:8000'
+    : 'https://citypulse-ai-717918630667.us-central1.run.app';
+  let cityDataCache = null;
+
+  function setCity(name) {
+    document.getElementById('city-input').value = name;
+    fetchBriefing();
+  }
+
+  function step(id, state) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.className = 'step ' + state;
+  }
+
+  function fetchBriefing() {
+    const city = document.getElementById('city-input').value.trim();
+    if (!city) return;
+
+    // Reset
+    document.getElementById('go-btn').disabled = true;
+    document.getElementById('pipeline').className = 'visible';
+    document.getElementById('output').className = '';
+    document.getElementById('output').innerHTML = '';
+    document.getElementById('metrics').className = '';
+    document.getElementById('metrics').innerHTML = '';
+    document.getElementById('qa-section').className = '';
+    document.getElementById('qa-answer').className = '';
+    document.getElementById('thinking-banner').className = '';
+    cityDataCache = null;
+
+    step('step-geo', 'active');
+    step('step-data', '');
+    step('step-think', '');
+    step('step-stream', '');
+
+    const es = new EventSource(`${API}/briefing?city=${encodeURIComponent(city)}`);
+    let mdBuffer = '';
+
+    es.onmessage = (e) => {
+      const msg = JSON.parse(e.data);
+
+      if (msg.type === 'status') {
+        if (msg.text.includes('Fetching')) {
+          step('step-geo', 'active');
+        } else if (msg.text.includes('Gemini')) {
+          step('step-geo', 'done');
+          step('step-data', 'done');
+          step('step-think', 'active');
+          document.getElementById('thinking-banner').className = 'visible';
+        }
+      }
+
+      if (msg.type === 'thinking_start') {
+        document.getElementById('thinking-banner').className = 'visible';
+      }
+
+      if (msg.type === 'briefing_start') {
+        step('step-think', 'done');
+        step('step-stream', 'active');
+        document.getElementById('thinking-banner').className = '';
+        document.getElementById('output').className = 'visible';
+      }
+
+      if (msg.type === 'text') {
+        mdBuffer += msg.text;
+        document.getElementById('output').innerHTML = marked.parse(mdBuffer);
+        // Auto-scroll to bottom of output
+        document.getElementById('output').scrollIntoView({ behavior: 'smooth', block: 'end' });
+      }
+
+      if (msg.type === 'done') {
+        step('step-stream', 'done');
+        document.getElementById('go-btn').disabled = false;
+        es.close();
+        cityDataCache = JSON.stringify(msg.raw_data);
+        renderMetrics(msg.raw_data);
+        document.getElementById('qa-section').className = 'visible';
+      }
+
+      if (msg.type === 'error') {
+        document.getElementById('output').className = 'visible';
+        document.getElementById('output').innerHTML = `<p style="color:#ef4444">⚠️ Error: ${msg.text}</p>`;
+        document.getElementById('go-btn').disabled = false;
+        es.close();
+      }
+    };
+
+    es.onerror = () => {
+      document.getElementById('output').className = 'visible';
+      document.getElementById('output').innerHTML = `<p style="color:#ef4444">⚠️ Cannot reach backend — make sure it's running on port 8000.</p>`;
+      document.getElementById('go-btn').disabled = false;
+      es.close();
+    };
+  }
+
+  function renderMetrics(data) {
+    if (!data) return;
+    const w = data.weather || {};
+    const a = data.air || {};
+    const t = data.traffic || {};
+    const h = data.health || {};
+
+    const aqi = a.aqi ?? '—';
+    const aqiClass = aqi === '—' ? '' : aqi <= 50 ? 'good' : aqi <= 100 ? 'warn' : 'bad';
+    const aqiSub = a.category || '';
+
+    const temp = w.temperature_f != null ? `${w.temperature_f}°F` : '—';
+    const feels = w.feels_like_f != null ? `Feels ${w.feels_like_f}°F` : '';
+
+    const cs = t.congestion_score ?? 0;
+    const tClass = cs < 30 ? 'good' : cs < 60 ? 'warn' : 'bad';
+
+    const er = h.avg_er_wait_min ?? '—';
+    const erClass = er === '—' ? '' : er < 40 ? 'good' : er < 80 ? 'warn' : 'bad';
+
+    const uv = w.uv_index ?? '—';
+    const uvClass = uv === '—' ? '' : uv < 3 ? 'good' : uv < 6 ? 'warn' : 'bad';
+
+    document.getElementById('metrics').className = 'visible';
+    document.getElementById('metrics').innerHTML = `
+      <div class="metric ${aqiClass}">
+        <div class="icon">💨</div>
+        <div class="val">${aqi}</div>
+        <div class="lbl">Air Quality (AQI)</div>
+        <div class="sub" style="color:var(--muted)">${aqiSub}</div>
+      </div>
+      <div class="metric good">
+        <div class="icon">🌡️</div>
+        <div class="val">${temp}</div>
+        <div class="lbl">Temperature</div>
+        <div class="sub" style="color:var(--muted)">${feels}</div>
+      </div>
+      <div class="metric ${uvClass}">
+        <div class="icon">☀️</div>
+        <div class="val">${uv}</div>
+        <div class="lbl">UV Index</div>
+        <div class="sub" style="color:var(--muted)">${w.uv_risk || ''}</div>
+      </div>
+      <div class="metric ${tClass}">
+        <div class="icon">🚗</div>
+        <div class="val">${cs}%</div>
+        <div class="lbl">Traffic Load</div>
+        <div class="sub" style="color:var(--muted)">${t.congestion_level || ''}</div>
+      </div>
+      <div class="metric ${erClass}">
+        <div class="icon">🏥</div>
+        <div class="val">${er}m</div>
+        <div class="lbl">ER Wait Time</div>
+        <div class="sub" style="color:var(--muted)">${h.flu_activity || ''} flu</div>
+      </div>
+    `;
+  }
+
+  function askQ(q) {
+    const question = q || document.getElementById('qa-input').value.trim();
+    if (!question || !cityDataCache) return;
+
+    const ansEl = document.getElementById('qa-answer');
+    ansEl.className = 'visible';
+    ansEl.textContent = '...';
+
+    const params = new URLSearchParams({ question, city_data: cityDataCache });
+    const es = new EventSource(`${API}/ask?${params}`);
+    let ans = '';
+
+    es.onmessage = (e) => {
+      const msg = JSON.parse(e.data);
+      if (msg.type === 'text') { ans += msg.text; ansEl.textContent = ans; }
+      if (msg.type === 'done') es.close();
+    };
+    es.onerror = () => es.close();
+  }
+
+  document.getElementById('city-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') fetchBriefing();
+  });
+</script>
+</body>
+</html>
